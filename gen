@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAKESH T S // FULL STACK ARCHITECT</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FIX: Lucide Icons CDN - Using the global bundle (IIFE) instead of the incorrect UMD module import -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <script>
+        // Global variable to hold the createIcons function after the script loads
+        const createIconsGlobal = (function() {
+            if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+                return lucide.createIcons;
+            }
+            return () => console.error("Lucide icons failed to load or initialize.");
+        })();
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            createIconsGlobal({ icons: lucide.icons });
+        });
+    </script>
+    <!-- End FIX -->
+
+    <style>
+        /* Custom Keyframes for Advanced Visuals */
+        @keyframes scan {
+            0% { transform: translateY(-100%); opacity: 0.1; }
+            50% { opacity: 0.2; }
+            100% { transform: translateY(100%); opacity: 0.1; }
+        }
+        
+        /* Base Styles for the Obsidian Aesthetic */
+        body {
+            background-color: #050505; /* Deep Black */
+            color: #e5e5e5; /* Off-White */
+            font-family: 'ui-monospace', 'Menlo', monospace; /* Monospace Font */
+            overflow-x: hidden;
+        }
+
+        /* Additional styles for the Holographic Scanner */
+        .scanner-animation {
+            animation: scan 2s linear infinite;
+        }
+        
+        /* Grid Overlay for Blueprint Look */
+        .grid-overlay {
+            background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px), 
+                              linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* Hide scrollbar but allow scrolling */
+        ::-webkit-scrollbar {
+            width: 0; 
+            background: transparent;
+        }
+        /* Style for the Message Box (Snackbar) */
+        #message-box {
+            position: fixed;
+            bottom: 60px; /* Above the System Monitor bar */
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 24px;
+            background-color: #008000; /* Green for success */
+            color: white;
+            border-radius: 4px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.5s, transform 0.5s;
+            z-index: 1000;
+        }
+        #message-box.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body class="min-h-screen relative overflow-x-hidden">
+
+    <!-- 1. BACKGROUND LAYERS -->
+    <canvas id="neural-grid" class="fixed inset-0 z-0 bg-[#050505] pointer-events-none"></canvas>
+    <div class="fixed inset-0 pointer-events-none z-[1] bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03]"></div>
+    <!-- CRT Scanlines Effect -->
+    <div class="fixed inset-0 pointer-events-none z-[2] bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_2px,3px_100%]"></div>
+    <div class="grid-overlay fixed inset-0 pointer-events-none z-[3]"></div>
+    
+    <!-- 2. MESSAGE BOX -->
+    <div id="message-box" role="alert" aria-live="assertive"></div>
+    
+    <!-- 3. TERMINAL CLI MODAL (Starts hidden) -->
+    <div id="terminal-cli" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 hidden">
+        <div class="w-full max-w-2xl bg-[#0a0a0a] border border-neutral-800 shadow-2xl font-mono text-sm rounded-sm overflow-hidden flex flex-col h-[500px]">
+            <!-- Terminal Header -->
+            <div class="flex items-center justify-between px-4 py-2 bg-neutral-900 border-b border-neutral-800">
+                <div class="flex items-center gap-2 text-neutral-400">
+                    <i data-lucide="terminal" class="w-4 h-4"></i>
+                    <span class="text-xs tracking-widest">BASH // USR_9731206282</span>
+                </div>
+                <button onclick="closeTerminal()" class="hover:text-white text-neutral-500">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            
+            <!-- Terminal Body -->
+            <div id="terminal-history" class="flex-1 p-4 overflow-y-auto space-y-2 text-neutral-300">
+                <!-- History logs will be appended here by JS -->
+            </div>
+
+            <!-- Input Line -->
+            <div class="p-3 bg-black border-t border-neutral-800 flex items-center gap-2">
+                <span class="text-green-500 animate-pulse">></span>
+                <input 
+                    id="terminal-input"
+                    class="flex-1 bg-transparent outline-none text-white caret-green-500"
+                    placeholder="Awaiting Input..."
+                    onkeydown="handleTerminalInput(event)"
+                    autocomplete="off"
+                />
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. HEADER / HUD -->
+    <header id="main-header" class="fixed top-0 w-full z-40 px-6 py-4 flex justify-between items-center transition-all duration-300">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="window.scrollTo(0,0)">
+            <div class="w-10 h-10 bg-white text-black flex items-center justify-center font-black text-lg tracking-tighter hover:scale-110 transition-transform">RT</div>
+            <div class="hidden md:block">
+                <div class="text-xs font-bold tracking-widest text-white">RAKESH T S</div>
+                <div class="text-[10px] text-neutral-500 font-mono">SYS_ID: USR_9731206282</div>
+            </div>
+        </div>
+
+        <nav class="hidden md:flex items-center gap-8">
+            <a href="#expertise" class="text-xs font-bold tracking-[0.2em] text-neutral-500 hover:text-white transition-colors relative group">
+                EXPERTISE
+                <span class="absolute -bottom-2 left-0 w-0 h-[1px] bg-white group-hover:w-full transition-all duration-300"></span>
+            </a>
+            <a href="#projects" class="text-xs font-bold tracking-[0.2em] text-neutral-500 hover:text-white transition-colors relative group">
+                PROJECTS
+                <span class="absolute -bottom-2 left-0 w-0 h-[1px] bg-white group-hover:w-full transition-all duration-300"></span>
+            </a>
+            <a href="#logs" class="text-xs font-bold tracking-[0.2em] text-neutral-500 hover:text-white transition-colors relative group">
+                LOGS
+                <span class="absolute -bottom-2 left-0 w-0 h-[1px] bg-white group-hover:w-full transition-all duration-300"></span>
+            </a>
+        </nav>
+
+        <div class="flex items-center gap-4">
+            <button 
+                onclick="openTerminal()"
+                class="flex items-center gap-2 px-4 py-2 border border-neutral-800 bg-[#0a0a0a] hover:border-green-500 hover:text-green-500 transition-all text-xs font-mono"
+            >
+                <i data-lucide="terminal" class="w-3 h-3"></i> <span class="hidden sm:inline">CMD_LINE</span>
+            </button>
+            <button 
+                onclick="copyEmailAndLaunchMail()"
+                class="w-10 h-10 flex items-center justify-center bg-white text-black hover:bg-neutral-300 transition-colors"
+            >
+                <i data-lucide="mail" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 5. MAIN CONTENT -->
+    <main>
+        <!-- SECTION 1: HERO -->
+        <section id="profile" class="relative min-h-screen flex flex-col justify-center px-6 md:px-24 pt-20 z-10 border-b border-white/5">
+            <div class="max-w-5xl">
+                <div class="inline-flex items-center gap-3 px-3 py-1 border border-white/10 bg-white/5 text-[10px] tracking-widest text-neutral-400 mb-8 backdrop-blur-sm">
+                    <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                    SYSTEM ONLINE // SYS_v5.0.0 (STABLE)
+                </div>
+
+                <!-- NAME VISIBILITY FIX -->
+                <h1 id="hero-title" class="text-6xl md:text-9xl font-black leading-[0.9] tracking-tighter mb-8 mix-blend-difference">
+                    <span class="text-neutral-600">RAKESH</span>
+                    <span class="text-white"> T S</span>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-white to-neutral-500">.DEV</span>
+                    <br>
+                    <span class="scramble-text text-xl md:text-3xl font-bold tracking-widest text-neutral-400" data-text="FULL STACK ARCHITECT"></span>
+                </h1>
+
+                <div class="flex flex-col md:flex-row gap-12 items-start max-w-4xl">
+                    <p class="text-neutral-400 text-lg leading-relaxed max-w-lg border-l-2 border-white/20 pl-6">
+                        Highly skilled Java Full Stack Developer with expertise in Java, Spring Boot, Hibernate, REST APIs, Microservices,
+                        React/Angular, and cloud deployments. Experienced in building end-to-end enterprise applications, optimizing backend performance, and integrating secure authentication, payment systems, and distributed architectures.
+                        Brings 3+ years of hands-on experience through academic projects, robotics engineering, AWS exposure, and leadership roles.
+                        Strong debugging abilities, clean code practices, and a production-focused mindset.
+                    </p>
+                    
+                    <div class="grid grid-cols-2 gap-x-12 gap-y-4">
+                        <div class="group">
+                            <div class="text-4xl font-black text-white group-hover:text-green-500 transition-colors flex items-baseline gap-1">03<span class="text-sm font-bold text-neutral-600">YRS</span></div>
+                            <div class="text-[10px] tracking-widest text-neutral-500">ENGINEERING_EXP</div>
+                        </div>
+                        <div class="group">
+                            <div class="text-4xl font-black text-white group-hover:text-green-500 transition-colors flex items-baseline gap-1">27<span class="text-sm font-bold text-neutral-600">NAT</span></div>
+                            <div class="text-[10px] tracking-widest text-neutral-500">ROBOTICS_WINS</div>
+                        </div>
+                        <div class="group">
+                            <div class="text-4xl font-black text-white group-hover:text-green-500 transition-colors flex items-baseline gap-1">12<span class="text-sm font-bold text-neutral-600">DEPLOY</span></div>
+                            <div class="text-[10px] tracking-widest text-neutral-500">PROJECTS_SHIPPED</div>
+                        </div>
+                        <div class="group">
+                            <div class="text-4xl font-black text-white group-hover:text-green-500 transition-colors flex items-baseline gap-1">98.4<span class="text-sm font-bold text-neutral-600">%</span></div>
+                            <div class="text-[10px] tracking-widest text-neutral-500">CODE_EFFICIENCY</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-16 flex flex-wrap gap-4">
+                    <div class="magnetic-wrapper">
+                        <a href="#projects" class="h-14 px-8 flex items-center gap-3 bg-white text-black font-bold tracking-wider hover:bg-neutral-200 transition-colors">
+                            INITIATE_PROTOCOL <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </a>
+                    </div>
+                    <div class="magnetic-wrapper">
+                        <!-- DOWNLOAD RESUME BUTTON -->
+                        <a href="https://drive.google.com/file/d/1n4yoxT42enu01Fz-keiveJ41SJ0FP5Pa/view?usp=sharing" target="_blank" class="h-14 px-8 flex items-center gap-3 border border-white/20 hover:bg-white/5 transition-colors font-bold tracking-wider">
+                            <i data-lucide="download" class="w-4 h-4"></i> DOWNLOAD RESUME
+                        </a>
+                    </div>
+                    <div class="magnetic-wrapper">
+                        <!-- GITHUB LINK -->
+                        <a href="https://github.com/Rakeshtsg" target="_blank" class="h-14 px-8 flex items-center gap-3 border border-white/20 hover:bg-white/5 transition-colors font-bold tracking-wider">
+                            <i data-lucide="github" class="w-4 h-4"></i> GITHUB
+                        </a>
+                    </div>
+                    <div class="magnetic-wrapper">
+                        <a href="https://linkedin.com/in/rakesh-t-s-2b7b2a255" class="h-14 px-8 flex items-center gap-3 border border-white/20 hover:bg-white/5 transition-colors font-bold tracking-wider">
+                            <i data-lucide="linkedin" class="w-4 h-4"></i> LINKEDIN
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: SKILL MATRIX -->
+        <section id="expertise" class="py-32 px-6 md:px-24 bg-[#080808] relative z-10">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-20 border-b border-white/10 pb-8">
+                <div>
+                    <h2 class="text-4xl md:text-5xl font-black mb-4">TECHNICAL ARSENAL</h2>
+                    <p class="text-neutral-500 font-mono text-sm max-w-md">
+                        A comprehensive suite of languages and frameworks optimized for high-performance computing.
+                    </p>
+                </div>
+                <div class="hidden md:block text-right">
+                    <i data-lucide="cpu" class="w-8 h-8 text-neutral-700 mb-2 ml-auto"></i>
+                    <div class="text-[10px] text-neutral-600">CPU LOAD: 12% // MEM: 4GB</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-800 border border-neutral-800">
+                <!-- Skill Block 1: BACKEND -->
+                <div class="bg-[#080808] p-8 group hover:bg-[#0a0a0a] transition-all relative overflow-hidden">
+                    <i data-lucide="server" class="w-20 h-20 absolute top-0 right-0 p-4 text-neutral-800 group-hover:text-neutral-700 transition-colors transform group-hover:scale-110 duration-500" stroke-width="1"></i>
+                    <div class="relative z-10">
+                        <h3 class="text-xs font-bold tracking-widest text-green-500 mb-6">BACKEND_OPS</h3>
+                        <ul class="space-y-3">
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Java (Advanced)</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Spring Boot</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Microservices</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Multithreading</li>
+                        </ul>
+                    </div>
+                </div>
+                <!-- Skill Block 2: FRONTEND -->
+                <div class="bg-[#080808] p-8 group hover:bg-[#0a0a0a] transition-all relative overflow-hidden">
+                    <i data-lucide="globe" class="w-20 h-20 absolute top-0 right-0 p-4 text-neutral-800 group-hover:text-neutral-700 transition-colors transform group-hover:scale-110 duration-500" stroke-width="1"></i>
+                    <div class="relative z-10">
+                        <h3 class="text-xs font-bold tracking-widest text-green-500 mb-6">FRONTEND_UI</h3>
+                        <ul class="space-y-3">
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>React.js</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Angular</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>TypeScript</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Tailwind CSS</li>
+                        </ul>
+                    </div>
+                </div>
+                <!-- Skill Block 3: DATA -->
+                <div class="bg-[#080808] p-8 group hover:bg-[#0a0a0a] transition-all relative overflow-hidden">
+                    <i data-lucide="database" class="w-20 h-20 absolute top-0 right-0 p-4 text-neutral-800 group-hover:text-neutral-700 transition-colors transform group-hover:scale-110 duration-500" stroke-width="1"></i>
+                    <div class="relative z-10">
+                        <h3 class="text-xs font-bold tracking-widest text-green-500 mb-6">DATA_INFRA</h3>
+                        <ul class="space-y-3">
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>MySQL/PostgreSQL</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>MongoDB/Redis</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>AWS S3/RDS</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Docker</li>
+                        </ul>
+                    </div>
+                </div>
+                <!-- Skill Block 4: AI -->
+                <div class="bg-[#080808] p-8 group hover:bg-[#0a0a0a] transition-all relative overflow-hidden">
+                    <i data-lucide="cpu" class="w-20 h-20 absolute top-0 right-0 p-4 text-neutral-800 group-hover:text-neutral-700 transition-colors transform group-hover:scale-110 duration-500" stroke-width="1"></i>
+                    <div class="relative z-10">
+                        <h3 class="text-xs font-bold tracking-widest text-green-500 mb-6">NEURAL_NETS</h3>
+                        <ul class="space-y-3">
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Python</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Machine Learning</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Regression Models</li>
+                            <li class="text-sm font-medium text-neutral-400 flex items-center gap-3"><div class="w-1 h-1 bg-neutral-600 group-hover:bg-white transition-colors"></div>Robotics Control</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Certifications Strip -->
+            <div class="mt-16 pt-8 border-t border-white/5">
+                <h3 class="text-xs font-bold text-neutral-500 mb-6 tracking-widest">CERTIFIED AUTHORIZATIONS</h3>
+                <div class="flex flex-wrap gap-4">
+                    <div class="flex items-center gap-2 px-4 py-2 border border-neutral-800 bg-[#0a0a0a] text-xs font-mono text-neutral-300 hover:border-neutral-600 transition-colors cursor-default"><i data-lucide="award" class="w-3 h-3 text-yellow-600"></i> Data Analysis with Python (IBM)</div>
+                    <div class="flex items-center gap-2 px-4 py-2 border border-neutral-800 bg-[#0a0a0a] text-xs font-mono text-neutral-300 hover:border-neutral-600 transition-colors cursor-default"><i data-lucide="award" class="w-3 h-3 text-yellow-600"></i> Java Full Stack (Pentagon Space)</div>
+                    <div class="flex items-center gap-2 px-4 py-2 border border-neutral-800 bg-[#0a0a0a] text-xs font-mono text-neutral-300 hover:border-neutral-600 transition-colors cursor-default"><i data-lucide="award" class="w-3 h-3 text-yellow-600"></i> Applying AI to Robotics (Skillsoft)</div>
+                    <div class="flex items-center gap-2 px-4 py-2 border border-neutral-800 bg-[#0a0a0a] text-xs font-mono text-neutral-300 hover:border-neutral-600 transition-colors cursor-default"><i data-lucide="award" class="w-3 h-3 text-yellow-600"></i> Cyber Security Training (MeitY)</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: PROJECT BLUEPRINTS -->
+        <section id="projects" class="py-32 px-6 md:px-24 relative z-10">
+            <div class="mb-20">
+                <h2 class="text-4xl md:text-5xl font-black mb-6">DEPLOYED PROTOCOLS</h2>
+                <div class="h-1 w-24 bg-white"></div>
+            </div>
+
+            <div id="project-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Project 1 -->
+                <div class="blueprint-card group relative border border-neutral-800 bg-[#080808] transition-all duration-500 overflow-hidden" data-index="0">
+                    <div class="absolute inset-0 opacity-[0.03] bg-[linear-gradient(90deg,white_1px,transparent_1px),linear-gradient(white_1px,transparent_1px)] bg-[size:20px_20px]"></div>
+                    <div class="relative p-8 h-full flex flex-col">
+                        <div class="flex justify-between items-start mb-6">
+                            <div>
+                                <div class="text-[10px] text-green-500 font-mono mb-2 tracking-widest flex items-center gap-2">
+                                    <i data-lucide="git-branch" class="w-3 h-3"></i> COMMERCE_ENGINE // LIVE_PRODUCTION
+                                </div>
+                                <h3 class="text-2xl font-black text-white tracking-tight uppercase max-w-xs">V-ELECTRONICS NEXUS</h3>
+                            </div>
+                            <div class="text-neutral-600 font-mono text-4xl font-black opacity-20">01</div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mb-6">
+                            <span class="px-2 py-1 border border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">JAVA</span>
+                            <span class="px-2 py-1 border border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">SPRING BOOT</span>
+                            <span class="px-2 py-1 border border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">REACT</span>
+                        </div>
+                        <p class="text-neutral-400 text-sm leading-relaxed mb-8 flex-grow">
+                            Enterprise robotics commerce platform. Engineered modular REST architecture with high-availability schemas.
+                        </p>
+                        <div class="expanded-details space-y-6 overflow-hidden max-h-0 opacity-0 relative transition-all duration-500">
+                           <!-- Scanner animation added dynamically by JS -->
+                           <div class="p-4 bg-neutral-900/30 border border-neutral-800 rounded-sm">
+                             <div class="text-xs text-white font-bold mb-3 flex items-center gap-2"><i data-lucide="activity" class="w-3 h-3"></i> PERFORMANCE METRICS</div>
+                             <ul class="space-y-2">
+                               <li class="text-xs text-neutral-400 flex items-start gap-2"><span class="mt-1 w-1 h-1 bg-green-500 rounded-full"></span> Optimized API latency by 30% via schema refinement.</li>
+                               <li class="text-xs text-neutral-400 flex items-start gap-2"><span class="mt-1 w-1 h-1 bg-green-500 rounded-full"></span> Integrated Razorpay & JWT Authentication.</li>
+                               <li class="text-xs text-neutral-400 flex items-start gap-2"><span class="mt-1 w-1 h-1 bg-green-500 rounded-full"></span> Admin dashboard for warehouse logistics.</li>
+                             </ul>
+                           </div>
+                           <div class="flex gap-2">
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">JAVA</span>
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">SPRING BOOT</span>
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">REACT</span>
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">AWS</span>
+                           </div>
+                        </div>
+                        <div class="mt-auto pt-6 border-t border-neutral-800 flex justify-between items-center">
+                            <button onclick="toggleBlueprint(this, 0)" class="text-xs font-bold text-white flex items-center gap-2 hover:text-green-500 transition-colors">
+                                <i data-lucide="maximize" class="w-3.5 h-3.5 expand-icon"></i> <span class="action-text">EXPAND BLUEPRINT</span>
+                            </button>
+                            <button class="w-8 h-8 flex items-center justify-center border border-neutral-800 hover:bg-white hover:text-black transition-colors">
+                                <i data-lucide="arrow-right" class="w-4 h-4 -rotate-45"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Project 2 -->
+                <div class="blueprint-card group relative border border-neutral-800 bg-[#080808] transition-all duration-500 overflow-hidden" data-index="1">
+                    <div class="absolute inset-0 opacity-[0.03] bg-[linear-gradient(90deg,white_1px,transparent_1px),linear-gradient(white_1px,transparent_1px)] bg-[size:20px_20px]"></div>
+                    <div class="relative p-8 h-full flex flex-col">
+                        <div class="flex justify-between items-start mb-6">
+                            <div>
+                                <div class="text-[10px] text-green-500 font-mono mb-2 tracking-widest flex items-center gap-2">
+                                    <i data-lucide="git-branch" class="w-3 h-3"></i> NEURAL_MODEL // MODEL_TRAINED
+                                </div>
+                                <h3 class="text-2xl font-black text-white tracking-tight uppercase max-w-xs">STUDENT AI PREDICTOR</h3>
+                            </div>
+                            <div class="text-neutral-600 font-mono text-4xl font-black opacity-20">02</div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mb-6">
+                            <span class="px-2 py-1 border border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">PYTHON</span>
+                            <span class="px-2 py-1 border border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">SCIKIT-LEARN</span>
+                            <span class="px-2 py-1 border border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">PANDAS</span>
+                        </div>
+                        <p class="text-neutral-400 text-sm leading-relaxed mb-8 flex-grow">
+                            Predictive modeling engine for academic outcomes using regression analysis on large-scale datasets.
+                        </p>
+                        <div class="expanded-details space-y-6 overflow-hidden max-h-0 opacity-0 relative transition-all duration-500">
+                           <div class="p-4 bg-neutral-900/30 border border-neutral-800 rounded-sm">
+                             <div class="text-xs text-white font-bold mb-3 flex items-center gap-2"><i data-lucide="activity" class="w-3 h-3"></i> PERFORMANCE METRICS</div>
+                             <ul class="space-y-2">
+                               <li class="text-xs text-neutral-400 flex items-start gap-2"><span class="mt-1 w-1 h-1 bg-green-500 rounded-full"></span> Improved prediction accuracy by 32%.</li>
+                               <li class="text-xs text-neutral-400 flex items-start gap-2"><span class="mt-1 w-1 h-1 bg-green-500 rounded-full"></span> Applied classification techniques on real academic data.</li>
+                               <li class="text-xs text-neutral-400 flex items-start gap-2"><span class="mt-1 w-1 h-1 bg-green-500 rounded-full"></span> Generated personalized improvement insights.</li>
+                             </ul>
+                           </div>
+                           <div class="flex gap-2">
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">PYTHON</span>
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">SCIKIT-LEARN</span>
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">PANDAS</span>
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">JUPYTER</span>
+                           </div>
+                        </div>
+                        <div class="mt-auto pt-6 border-t border-neutral-800 flex justify-between items-center">
+                            <button onclick="toggleBlueprint(this, 1)" class="text-xs font-bold text-white flex items-center gap-2 hover:text-green-500 transition-colors">
+                                <i data-lucide="maximize" class="w-3.5 h-3.5 expand-icon"></i> <span class="action-text">EXPAND BLUEPRINT</span>
+                            </button>
+                            <button class="w-8 h-8 flex items-center justify-center border border-neutral-800 hover:bg-white hover:text-black transition-colors">
+                                <i data-lucide="arrow-right" class="w-4 h-4 -rotate-45"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Project 3 -->
+                <div class="blueprint-card group relative border border-neutral-800 bg-[#080808] transition-all duration-500 overflow-hidden" data-index="2">
+                    <div class="absolute inset-0 opacity-[0.03] bg-[linear-gradient(90deg,white_1px,transparent_1px),linear-gradient(white_1px,transparent_1px)] bg-[size:20px_20px]"></div>
+                    <div class="relative p-8 h-full flex flex-col">
+                        <div class="flex justify-between items-start mb-6">
+                            <div>
+                                <div class="text-[10px] text-green-500 font-mono mb-2 tracking-widest flex items-center gap-2">
+                                    <i data-lucide="git-branch" class="w-3 h-3"></i> EVENT_PROTOCOL // ARCHIVED
+                                </div>
+                                <h3 class="text-2xl font-black text-white tracking-tight uppercase max-w-xs">COLLEGE FLAIR PORTAL</h3>
+                            </div>
+                            <div class="text-neutral-600 font-mono text-4xl font-black opacity-20">03</div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mb-6">
+                            <span class="px-2 py-1 border border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">PHP</span>
+                            <span class="px-2 py-1 border border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">JAVASCRIPT</span>
+                            <span class="px-2 py-1 border border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">MYSQL</span>
+                        </div>
+                        <p class="text-neutral-400 text-sm leading-relaxed mb-8 flex-grow">
+                            High-traffic event management protocol for registration and digital brochure distribution.
+                        </p>
+                        <div class="expanded-details space-y-6 overflow-hidden max-h-0 opacity-0 relative transition-all duration-500">
+                           <div class="p-4 bg-neutral-900/30 border border-neutral-800 rounded-sm">
+                             <div class="text-xs text-white font-bold mb-3 flex items-center gap-2"><i data-lucide="activity" class="w-3 h-3"></i> PERFORMANCE METRICS</div>
+                             <ul class="space-y-2">
+                               <li class="text-xs text-neutral-400 flex items-start gap-2"><span class="mt-1 w-1 h-1 bg-green-500 rounded-full"></span> Zero downtime during peak registration traffic.</li>
+                               <li class="text-xs text-neutral-400 flex items-start gap-2"><span class="mt-1 w-1 h-1 bg-green-500 rounded-full"></span> Optimized frontend rendering for mobile devices.</li>
+                               <li class="text-xs text-neutral-400 flex items-start gap-2"><span class="mt-1 w-1 h-1 bg-green-500 rounded-full"></span> Secure PHP backend processing.</li>
+                             </ul>
+                           </div>
+                           <div class="flex gap-2">
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">PHP</span>
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">JAVASCRIPT</span>
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">MYSQL</span>
+                              <span class="px-2 py-1 bg-white/5 text-[10px] text-white uppercase">HTML5</span>
+                           </div>
+                        </div>
+                        <div class="mt-auto pt-6 border-t border-neutral-800 flex justify-between items-center">
+                            <button onclick="toggleBlueprint(this, 2)" class="text-xs font-bold text-white flex items-center gap-2 hover:text-green-500 transition-colors">
+                                <i data-lucide="maximize" class="w-3.5 h-3.5 expand-icon"></i> <span class="action-text">EXPAND BLUEPRINT</span>
+                            </button>
+                            <button class="w-8 h-8 flex items-center justify-center border border-neutral-800 hover:bg-white hover:text-black transition-colors">
+                                <i data-lucide="arrow-right" class="w-4 h-4 -rotate-45"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: LOGS / EXPERIENCE -->
+        <section id="logs" class="py-32 px-6 md:px-24 bg-[#080808] border-y border-white/5 relative z-10">
+            <div class="grid md:grid-cols-12 gap-12">
+                <!-- Left: Education & Bio -->
+                <div class="md:col-span-4 space-y-12">
+                    <div>
+                        <h2 class="text-2xl font-black mb-8 flex items-center gap-3">
+                            <i data-lucide="box" class="w-5 h-5"></i> EDUCATION LOG
+                        </h2>
+                        <div class="space-y-8">
+                            <div class="border-l-2 border-neutral-800 pl-4">
+                                <div class="text-lg font-bold text-white">B.E. AI & DATA SCIENCE</div>
+                                <div class="text-sm text-neutral-400 mb-1">Channabasaveshwara Institute</div>
+                                <div class="text-xs font-mono text-neutral-500">2021-2025 // CGPA: 7.56</div>
+                            </div>
+                            <div class="border-l-2 border-neutral-800 pl-4">
+                                <div class="text-lg font-bold text-white">PRE-UNIVERSITY (PCMB)</div>
+                                <div class="text-sm text-neutral-400 mb-1">Vidyanidhi Independent</div>
+                                <div class="text-xs font-mono text-neutral-500">2021 // 76.2%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-6 bg-[#0a0a0a] border border-neutral-800">
+                        <h3 class="text-xs font-bold text-neutral-500 mb-4 tracking-widest">ADDITIONAL PARAMETERS</h3>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="px-2 py-1 bg-white/5 text-[10px]">English</span>
+                            <span class="px-2 py-1 bg-white/5 text-[10px]">Kannada</span>
+                            <span class="px-2 py-1 bg-white/5 text-[10px]">Hindi</span>
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-neutral-800">
+                            <div class="text-xs font-bold text-neutral-500 mb-2">HOBBIES</div>
+                            <div class="text-xs text-neutral-400">Coding, DIY Robotics, Tech Literature</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Experience Timeline -->
+                <div class="md:col-span-8">
+                    <h2 class="text-2xl font-black mb-8 flex items-center gap-3">
+                        <i data-lucide="layers" class="w-5 h-5"></i> OPERATIONAL HISTORY
+                    </h2>
+                    <div class="pt-4">
+                        <!-- Experience Node 1 -->
+                        <div class="relative pl-12 pb-12 group">
+                            <div class="absolute left-[5px] top-3 bottom-0 w-px bg-neutral-800 group-hover:bg-neutral-600 transition-colors"></div>
+                            <div class="absolute left-0 top-2 w-[11px] h-[11px] bg-black border border-neutral-500 group-hover:bg-white group-hover:scale-125 transition-all"></div>
+                            <div class="flex flex-col md:flex-row gap-2 md:items-baseline mb-2">
+                                <h4 class="text-xl font-bold text-white">CO-FOUNDER & LEAD</h4>
+                                <span class="text-xs font-mono text-neutral-500">@ RATTLE BOTS // KARNATAKA</span>
+                            </div>
+                            <span class="inline-block px-2 py-1 bg-white/5 text-[10px] font-bold text-neutral-300 mb-4">2023 - 2025</span>
+                            <p class="text-sm text-neutral-400 max-w-2xl leading-relaxed mb-4">
+                                Commanded robotics division to 27+ National victories. Directed R&D strategy and competitive engineering.
+                            </p>
+                            <div class="flex gap-4 p-4 border border-yellow-900/30 bg-yellow-900/5 mt-4 max-w-md">
+                                <i data-lucide="cpu" class="w-5 h-5 text-yellow-500"></i>
+                                <div class="text-xs">
+                                    <div class="text-yellow-400 font-bold mb-1">ROBOTICS TELEMETRY</div>
+                                    <div class="text-yellow-300/60">Autonomous Logic • 27+ National Wins • Hardware Integration</div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Experience Node 2 -->
+                        <div class="relative pl-12 pb-12 group">
+                            <!-- This is the last node, line removed -->
+                            <div class="absolute left-0 top-2 w-[11px] h-[11px] bg-black border border-neutral-500 group-hover:bg-white group-hover:scale-125 transition-all"></div>
+                            <div class="flex flex-col md:flex-row gap-2 md:items-baseline mb-2">
+                                <h4 class="text-xl font-bold text-white">SECURITY INTERN</h4>
+                                <span class="text-xs font-mono text-neutral-500">@ ITI LIMITED // BANGALORE</span>
+                            </div>
+                            <span class="inline-block px-2 py-1 bg-white/5 text-[10px] font-bold text-neutral-300 mb-4">4 MONTHS</span>
+                            <p class="text-sm text-neutral-400 max-w-2xl leading-relaxed mb-4">
+                                Fortified 4G LTE infrastructure against DoS vectors and unauthorized access protocols.
+                            </p>
+                            <div class="flex gap-4 p-4 border border-red-900/30 bg-red-900/5 mt-4 max-w-md">
+                                <i data-lucide="lock" class="w-5 h-5 text-red-500"></i>
+                                <div class="text-xs">
+                                    <div class="text-red-400 font-bold mb-1">SECURITY PROTOCOL ENGAGED</div>
+                                    <div class="text-red-300/60">DoS Mitigation Strategies • Traffic Anomaly Detection • 4G LTE Encryption</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FOOTER / CONTACT -->
+        <footer id="contact" class="py-24 px-6 md:px-24 relative z-10">
+            <div class="max-w-4xl mx-auto text-center">
+                <div class="inline-block p-4 border border-white/10 rounded-full mb-8">
+                    <i data-lucide="share-2" class="w-8 h-8 text-white"></i>
+                </div>
+                <h2 class="text-5xl md:text-7xl font-black tracking-tight mb-8">
+                    READY TO<br><span class="text-neutral-600">COLLABORATE?</span>
+                </h2>
+                <p class="text-neutral-400 text-lg max-w-lg mx-auto mb-12">
+                    My neural link is open for new opportunities in Full Stack Architecture and AI Engineering.
+                </p>
+                
+                <div class="flex flex-col md:flex-row justify-center gap-6">
+                    <div class="magnetic-wrapper">
+                        <!-- EMAIL BUTTON MODIFIED TO COPY EMAIL TO CLIPBOARD -->
+                        <button onclick="copyEmailToClipboard()" class="h-16 px-12 bg-white text-black font-bold flex items-center justify-center gap-3 hover:bg-neutral-200 transition-colors">
+                            <i data-lucide="mail" class="w-4 h-4"></i> COPY EMAIL
+                        </button>
+                    </div>
+                    
+                    <div class="magnetic-wrapper">
+                        <a href="https://linkedin.com/in/rakesh-t-s-2b7b2a255" target="_blank" class="h-16 px-12 border border-white/20 text-white font-bold flex items-center justify-center gap-3 hover:bg-white/5 transition-colors">
+                            <i data-lucide="linkedin" class="w-4 h-4"></i> LINKEDIN
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-32 pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center text-[10px] text-neutral-600 font-mono tracking-widest uppercase">
+                <div>© 2025 RAKESH T S // SYSTEM SECURE</div>
+                <div class="flex gap-4 mt-4 md:mt-0">
+                    <span>HTML5</span>
+                    <span>TAILWIND</span>
+                    <span>CANVAS.JS</span>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <!-- 6. SYSTEM MONITOR FOOTER -->
+    <div id="system-monitor" class="fixed bottom-0 left-0 w-full z-50 bg-[#050505]/90 backdrop-blur-md border-t border-white/5 px-6 py-2 flex items-center justify-between text-[10px] font-mono text-neutral-500 uppercase tracking-widest hidden md:flex">
+        <div class="flex gap-6">
+            <span id="cpu-metric" class="flex items-center gap-2">
+                <i data-lucide="activity" class="w-2.5 h-2.5"></i> CPU: 12%
+            </span>
+            <span id="mem-metric" class="flex items-center gap-2">
+                <i data-lucide="hard-drive" class="w-2.5 h-2.5"></i> MEM: 34%
+            </span>
+            <span id="net-metric" class="flex items-center gap-2">
+                <i data-lucide="wifi" class="w-2.5 h-2.5"></i> NET: 45MS
+            </span>
+        </div>
+        <div class="flex gap-6">
+            <span>LOC: 13.3409° N, 77.1011° E</span>
+            <span class="text-neutral-700">|</span>
+            <span class="text-white">SYS_READY</span>
+        </div>
+    </div>
+
+
+    <!-- 7. JAVASCRIPT LOGIC -->
+    <script>
+        // Data Structure (Replicated from React component)
+        const DATA_TERMINAL = {
+            meta: { id: "USR_9731206282", email: "rakeshtsraki96@gmail.com", phone: "+91 9731206282" },
+            skills: "JAVA, SPRING BOOT, REACT, PYTHON, AWS, ROBOTICS",
+            contact: "EMAIL: rakeshtsraki96@gmail.com // PHONE: +91 9731206282",
+            projects: "LOADING BLUEPRINTS... DONE. (See Projects Section)"
+        };
+        const EMAIL_ADDRESS = "rakeshtsraki96@gmail.com";
+        const RESUME_LINK = "https://drive.google.com/file/d/1n4yoxT42enu01Fz-keiveJ41SJ0FP5Pa/view?usp=sharing";
+
+
+        // --- UTILITY FUNCTIONS ---
+
+        // Display a transient message box (Snackbar)
+        const showMessage = (message, duration = 3000) => {
+            const box = document.getElementById('message-box');
+            box.textContent = message;
+            box.classList.add('show');
+            setTimeout(() => {
+                box.classList.remove('show');
+            }, duration);
+        };
+
+        // Fallback for Mail Button: Copies email to clipboard
+        const copyEmailToClipboard = () => {
+             // Use the deprecated but functional document.execCommand('copy') for better iframe compatibility
+             const el = document.createElement('textarea');
+             el.value = EMAIL_ADDRESS;
+             el.setAttribute('readonly', '');
+             el.style.position = 'absolute';
+             el.style.left = '-9999px';
+             document.body.appendChild(el);
+             el.select();
+             try {
+                document.execCommand('copy');
+                showMessage('EMAIL COPIED: ' + EMAIL_ADDRESS);
+             } catch (err) {
+                showMessage('ERROR: Could not copy email.', 4000);
+             }
+             document.body.removeChild(el);
+        };
+
+        // Combined function for the header button: Tries mailto, falls back to copy
+        const copyEmailAndLaunchMail = () => {
+            // Attempt to open the mail client directly
+            window.location.href = `mailto:${EMAIL_ADDRESS}?subject=Portfolio%20Inquiry:%20Collaboration%20Request`;
+            
+            // Wait briefly, then execute clipboard copy if the mailto link didn't take over instantly
+            setTimeout(() => {
+                copyEmailToClipboard();
+            }, 500);
+        };
+
+
+        // 1. Scramble Text Logic
+        const scrambleText = (element, text, speed = 30) => {
+            const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+-=[]{}|;:,.<>?";
+            let iteration = 0;
+            const originalText = text || element.getAttribute('data-text');
+
+            const interval = setInterval(() => {
+                element.textContent = originalText.split("").map((letter, index) => {
+                    if (index < iteration) return originalText[index];
+                    return chars[Math.floor(Math.random() * chars.length)];
+                }).join("");
+
+                if (iteration >= originalText.length) {
+                    clearInterval(interval);
+                }
+                iteration += 1 / 3;
+            }, speed);
+        };
+
+        document.querySelectorAll('.scramble-text').forEach(element => {
+            element.addEventListener('mouseenter', () => scrambleText(element));
+            if (element.textContent === 'FULL STACK ARCHITECT') scrambleText(element);
+        });
+        
+        // 2. Magnetic Wrapper Logic
+        document.querySelectorAll('.magnetic-wrapper').forEach(wrapper => {
+            const innerElement = wrapper.querySelector('a') || wrapper.querySelector('button');
+            const strength = 0.5;
+
+            wrapper.addEventListener('mousemove', (e) => {
+                const { clientX, clientY } = e;
+                const rect = wrapper.getBoundingClientRect();
+                const x = (clientX - (rect.left + rect.width / 2)) * strength;
+                const y = (clientY - (rect.top + rect.height / 2)) * strength;
+                
+                wrapper.style.transform = `translate(${x}px, ${y}px)`;
+                
+                if (innerElement) {
+                    innerElement.style.transform = `translate(${-x * 0.5}px, ${-y * 0.5}px)`;
+                }
+            });
+
+            wrapper.addEventListener('mouseleave', () => {
+                wrapper.style.transform = `translate(0px, 0px)`;
+                if (innerElement) {
+                    innerElement.style.transform = `translate(0px, 0px)`;
+                }
+            });
+        });
+
+        // 3. Blueprint Card Toggle Logic
+        const toggleBlueprint = (button, index) => {
+            const card = button.closest('.blueprint-card');
+            const details = card.querySelector('.expanded-details');
+            const expandIcon = card.querySelector('.expand-icon');
+            const actionText = card.querySelector('.action-text');
+
+            const isExpanded = card.classList.toggle('md:col-span-2');
+            card.classList.toggle('row-span-2');
+            card.classList.toggle('z-20');
+            
+            if (isExpanded) {
+                details.style.maxHeight = details.scrollHeight + "px";
+                details.style.opacity = 1;
+                expandIcon.setAttribute('data-lucide', 'minimize');
+                actionText.textContent = "MINIMIZE SCHEMATIC";
+                
+                const scanner = document.createElement('div');
+                scanner.className = 'absolute inset-0 bg-gradient-to-b from-transparent via-green-500/10 to-transparent h-20 w-full scanner-animation pointer-events-none';
+                details.prepend(scanner);
+                createIconsGlobal({ icons: lucide.icons });
+            } else {
+                details.style.maxHeight = 0;
+                details.style.opacity = 0;
+                expandIcon.setAttribute('data-lucide', 'maximize');
+                actionText.textContent = "EXPAND BLUEPRINT";
+
+                const scanner = details.querySelector('.scanner-animation');
+                if (scanner) scanner.remove();
+            }
+            createIconsGlobal({ icons: lucide.icons });
+        };
+
+
+        // --- SYSTEM MODULES ---
+
+        // 4. Neural Grid Background Logic (Canvas)
+        const setupNeuralGrid = () => {
+            const canvas = document.getElementById('neural-grid');
+            if (!canvas) return;
+
+            const ctx = canvas.getContext('2d');
+            let width, height;
+            let points = [];
+            const spacing = 50;
+            const mouse = { x: -1000, y: -1000 };
+            const maxDist = 250;
+
+            const resize = () => {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+                initPoints();
+            };
+
+            const initPoints = () => {
+                points = [];
+                const cols = Math.ceil(width / spacing) + 2;
+                const rows = Math.ceil(height / spacing) + 2;
+                for (let i = -1; i < cols; i++) {
+                    for (let j = -1; j < rows; j++) {
+                        points.push({
+                            x: i * spacing, y: j * spacing,
+                            originX: i * spacing, originY: j * spacing,
+                            vx: 0, vy: 0, row: j, col: i
+                        });
+                    }
+                }
+            };
+
+            const animate = () => {
+                ctx.clearRect(0, 0, width, height);
+                
+                points.forEach(p => {
+                    const dx = mouse.x - p.x;
+                    const dy = mouse.y - p.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    
+
+                    if (dist < maxDist) {
+                        const force = (maxDist - dist) / maxDist;
+                        const angle = Math.atan2(dy, dx);
+                        const push = force * 6;
+                        p.vx -= Math.cos(angle) * push;
+                        p.vy -= Math.sin(angle) * push;
+                    }
+
+                    const ox = p.originX - p.x;
+                    const oy = p.originY - p.y;
+                    p.vx += ox * 0.04;
+                    p.vy += oy * 0.04;
+                    p.vx *= 0.9;
+                    p.vy *= 0.9;
+
+                    p.x += p.vx;
+                    p.y += p.vy;
+                });
+
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+                ctx.lineWidth = 1;
+
+                points.forEach((p) => {
+                    const rightNeighbor = points.find(n => n.row === p.row && n.col === p.col + 1);
+                    if (rightNeighbor) {
+                      ctx.moveTo(p.x, p.y);
+                      ctx.lineTo(rightNeighbor.x, rightNeighbor.y);
+                    }
+                    const bottomNeighbor = points.find(n => n.row === p.row + 1 && n.col === p.col);
+                    if (bottomNeighbor) {
+                      ctx.moveTo(p.x, p.y);
+                      ctx.lineTo(bottomNeighbor.x, bottomNeighbor.y);
+                    }
+                    
+                    const dx = mouse.x - p.x;
+                    const dy = mouse.y - p.y;
+                    if(Math.sqrt(dx*dx + dy*dy) < 150) {
+                       ctx.fillStyle = '#ffffff';
+                       ctx.fillRect(p.x-1, p.y-1, 2, 2);
+                    }
+                });
+                
+                ctx.stroke();
+                requestAnimationFrame(animate);
+            };
+
+            window.addEventListener('resize', resize);
+            window.addEventListener('mousemove', e => {
+                mouse.x = e.clientX;
+                mouse.y = e.clientY;
+            });
+
+            resize();
+            animate();
+        };
+        
+        // 5. System Monitor Logic
+        const setupSystemMonitor = () => {
+            const cpuEl = document.getElementById('cpu-metric');
+            const memEl = document.getElementById('mem-metric');
+            const netEl = document.getElementById('net-metric');
+
+            const updateMetrics = () => {
+                const cpu = Math.floor(Math.random() * 30) + 10;
+                const mem = Math.floor(Math.random() * 20) + 30;
+                const net = Math.floor(Math.random() * 50) + 20;
+
+                cpuEl.innerHTML = `<i data-lucide="activity" class="w-2.5 h-2.5 ${cpu > 30 ? "text-yellow-500" : "text-green-500"}"></i> CPU: ${cpu}%`;
+                memEl.innerHTML = `<i data-lucide="hard-drive" class="w-2.5 h-2.5"></i> MEM: ${mem}%`;
+                netEl.innerHTML = `<i data-lucide="wifi" class="w-2.5 h-2.5"></i> NET: ${net}MS`;
+                createIconsGlobal({ icons: lucide.icons });
+            };
+            
+            setInterval(updateMetrics, 2000);
+            updateMetrics();
+        };
+
+        // 6. Terminal CLI Logic
+        let terminalHistory = [{ type: 'sys', msg: `CONNECTED TO ${DATA_TERMINAL.meta.id}` }, { type: 'sys', msg: "ENTER COMMAND (type 'help'):" }];
+        
+        const openTerminal = () => {
+            const cli = document.getElementById('terminal-cli');
+            cli.classList.remove('hidden');
+            document.getElementById('terminal-input').focus();
+            renderTerminalHistory();
+        };
+        
+        const closeTerminal = () => {
+            document.getElementById('terminal-cli').classList.add('hidden');
+        };
+
+        const renderTerminalHistory = () => {
+            const historyEl = document.getElementById('terminal-history');
+            historyEl.innerHTML = terminalHistory.map(h => {
+                const color = h.type === 'user' ? 'text-white' : 'text-green-500/80';
+                const prefix = h.type === 'user' ? '>' : '#';
+                return `
+                    <div class="${color}">
+                        <span class="opacity-50 mr-2">${prefix}</span>
+                        ${h.msg}
+                    </div>
+                `;
+            }).join('');
+            historyEl.scrollTop = historyEl.scrollHeight;
+        };
+
+        const handleTerminalInput = (e) => {
+            if (e.key !== 'Enter') return;
+            const inputEl = e.target;
+            const cmd = inputEl.value.trim().toLowerCase();
+            const input = inputEl.value;
+            inputEl.value = '';
+
+            terminalHistory.push({ type: 'user', msg: input });
+            
+            let res = "";
+            if(cmd === 'help') res = "COMMANDS: skills, projects, contact, clear, exit, sudo root";
+            else if(cmd === 'skills') res = DATA_TERMINAL.skills;
+            else if(cmd === 'projects') res = DATA_TERMINAL.projects;
+            else if(cmd === 'contact') res = DATA_TERMINAL.contact;
+            else if(cmd === 'clear') { terminalHistory = []; renderTerminalHistory(); return; }
+            else if(cmd === 'exit') { closeTerminal(); return; }
+            else if(cmd === 'sudo root') res = "ACCESS DENIED. AUTHORIZATION REQUIRED.";
+            else res = `ERROR: COMMAND '${cmd}' NOT RECOGNIZED.`;
+
+            terminalHistory.push({ type: 'sys', msg: res });
+            renderTerminalHistory();
+        };
+
+        // 7. Header Scroll Logic
+        const setupHeader = () => {
+            const header = document.getElementById('main-header');
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 50) {
+                    header.classList.add('bg-[#050505]/90', 'backdrop-blur-sm', 'border-b', 'border-white/5');
+                } else {
+                    header.classList.remove('bg-[#050505]/90', 'backdrop-blur-sm', 'border-b', 'border-white/5');
+                }
+            });
+        };
+
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            setupNeuralGrid();
+            setupSystemMonitor();
+            setupHeader();
+            // Initial scramble of the hero title
+            scrambleText(document.querySelector('.scramble-text'), document.querySelector('.scramble-text').getAttribute('data-text'), 30);
+        });
+
+    </script>
+</body>
+</html>
